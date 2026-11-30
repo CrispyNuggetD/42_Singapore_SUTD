@@ -61,6 +61,7 @@ t_status	cleanup_children(t_children *children)
 /*
 ** Parent only: a valid handle came from our successful O_CREAT | O_EXCL.
 ** NULL or SEM_FAILED owns neither a handle nor a name; skip both operations.
+** Pass a NULL name for a semaphore unlinked when it was opened.
 ** Keep the handle and name on close failure. Report a failed unlink separately.
 */
 static t_status	close_semaphore(sem_t **sem, const char *name)
@@ -70,7 +71,7 @@ static t_status	close_semaphore(sem_t **sem, const char *name)
 	if (sem_close(*sem) == -1)
 		return (ERR_SEM_CLOSE);
 	*sem = NULL;
-	if (sem_unlink(name) == -1 && errno != ENOENT)
+	if (name != NULL && sem_unlink(name) == -1 && errno != ENOENT)
 		return (ERR_SEM_UNLINK);
 	return (STATUS_OK);
 }
@@ -88,6 +89,9 @@ t_status	cleanup_bonus(t_sim_bonus *sim, t_status status)
 	if (cleanup_status != STATUS_OK)
 		return (cleanup_status);
 	cleanup_status = close_semaphore(&sim->printing_lock, SEM_PRINT_NAME);
+	if (status <= STATUS_STOPPED && cleanup_status != STATUS_OK)
+		status = cleanup_status;
+	cleanup_status = close_semaphore(&sim->stop_confirmations, NULL);
 	if (status <= STATUS_STOPPED && cleanup_status != STATUS_OK)
 		status = cleanup_status;
 	cleanup_status = close_semaphore(&sim->take_pair_lock, SEM_PAIR_NAME);
@@ -111,6 +115,8 @@ t_status	cleanup_philo_bonus(t_philo_bonus *philo, t_sim_bonus *sim)
 	if (sem_close(sim->take_pair_lock) == -1)
 		status = ERR_SEM_CLOSE;
 	if (sem_close(sim->printing_lock) == -1)
+		status = ERR_SEM_CLOSE;
+	if (sem_close(sim->stop_confirmations) == -1)
 		status = ERR_SEM_CLOSE;
 	free(sim->children.pids);
 	memset(&sim->children, 0, sizeof(sim->children));

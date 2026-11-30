@@ -36,6 +36,7 @@
 # define SEM_PAIR_NAME "/hnah_philo_take_pair"
 # define SEM_PRINT_NAME "/hnah_philo_printing"
 # define SEM_MEAL_NAME "/hnah_philo_meal_state"
+# define SEM_STOP_CONFIRMATIONS_NAME "/hnah_philo_stop_confirmations"
 
 /* Child exit codes are separate from the parent's function status enum. */
 # define CHILD_DONE 0
@@ -151,7 +152,8 @@ long		now_ms(void);
 t_status	philo_wait_bonus(long duration_ms);
 int			initial_wait_slots_bonus(t_philo_bonus *philo);
 t_status	open_semaphore(sem_t **sem, const char *name, unsigned int value);
-t_status	open_unique_meal_semaphore(t_philo_bonus *philo);
+t_status	open_unique_semaphore(sem_t **sem, const char *prefix,
+				unsigned int value);
 t_status	init_bonus(t_sim_bonus *sim);
 t_status	init_philo_bonus(t_philo_bonus *philo, t_sim_bonus *sim, int id);
 t_status	start_bonus(t_sim_bonus *sim);

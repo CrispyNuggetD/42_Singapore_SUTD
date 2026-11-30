@@ -6,7 +6,7 @@
 /*   By: hnah <hnah@student.42singapore.sg>         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/02 17:34:30 by hnah              #+#    #+#             */
-/*   Updated: 2026/11/02 17:36:44 by hnah             ###   ########.fr       */
+/*   Updated: 2026/11/30 20:58:11 by hnah             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,17 +23,17 @@ t_status	open_semaphore(sem_t **sem, const char *name,
 }
 
 /* From Pipex file_unique: append a decimal candidate suffix in place. */
-static void	append_numeric_suffix(char *name, int number, int *length)
+static char	*append_numeric_suffix(char *suffix, int number)
 {
 	if (number >= 10)
-		append_numeric_suffix(name, number / 10, length);
-	name[(*length)++] = '0' + number % 10;
-	name[*length] = '\0';
-	return ;
+		suffix = append_numeric_suffix(suffix, number / 10);
+	*suffix++ = '0' + number % 10;
+	*suffix = '\0';
+	return (suffix);
 }
 
-/* Only this child needs the handle; remove its name before starting threads. */
-static t_status	unlink_meal_semaphore(sem_t **sem, const char *name)
+/* Keep the open handle and release the temporary name. */
+static t_status	unlink_open_semaphore(sem_t **sem, const char *name)
 {
 	if (sem_unlink(name) == 0)
 		return (STATUS_OK);
@@ -43,29 +43,31 @@ static t_status	unlink_meal_semaphore(sem_t **sem, const char *name)
 	return (ERR_SEM_UNLINK);
 }
 
-/* Retry name collisions only; other sem_open failures propagate immediately. */
-t_status	open_unique_meal_semaphore(t_philo_bonus *philo)
+/* Copy the prefix once, leaving room for decimal digits and the terminator. */
+t_status	open_unique_semaphore(sem_t **sem, const char *prefix,
+		unsigned int value)
 {
-	char		name[sizeof(SEM_MEAL_NAME) + 10];
-	int			number;
-	int			length;
-	t_status	status;
+	char	name[64];
+	size_t	prefix_length;
+	int		number;
 
+	prefix_length = 0;
+	while (prefix[prefix_length]
+		&& prefix_length < sizeof(name) - sizeof(int) * 3 - 1)
+	{
+		name[prefix_length] = prefix[prefix_length];
+		prefix_length++;
+	}
+	if (prefix[prefix_length])
+		return (ERR_SEM_OPEN);
 	number = 0;
 	while (number < INT_MAX)
 	{
-		length = 0;
-		while (SEM_MEAL_NAME[length])
-		{
-			name[length] = SEM_MEAL_NAME[length];
-			length++;
-		}
-		append_numeric_suffix(name, number, &length);
-		status = open_semaphore(&philo->meal_state_lock, name, 1);
-		if (status == STATUS_OK)
-			return (unlink_meal_semaphore(&philo->meal_state_lock, name));
+		append_numeric_suffix(name + prefix_length, number);
+		if (open_semaphore(sem, name, value) == STATUS_OK)
+			return (unlink_open_semaphore(sem, name));
 		if (errno != EEXIST)
-			return (status);
+			return (ERR_SEM_OPEN);
 		number++;
 	}
 	return (ERR_SEM_OPEN);
