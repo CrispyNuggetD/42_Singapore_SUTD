@@ -1555,6 +1555,34 @@ codex() {
   command codex --cd "${CODEX_START_DIR:-$MAIN_REPO_ROOT}" "$@"
 }
 
+_last_terminal_codex_session() {
+  command python3 - "${CODEX_HOME:-$HOME/.codex}/sessions" <<'PYSESSION'
+import json
+from pathlib import Path
+import sys
+from uuid import UUID
+
+sessions = []
+for path in Path(sys.argv[1]).glob("*/*/*/rollout-*.jsonl"):
+    try:
+        sessions.append((path.stat().st_mtime_ns, path))
+    except OSError:
+        continue
+
+for _, path in sorted(sessions, reverse=True):
+    try:
+        with path.open(encoding="utf-8") as transcript:
+            record = json.loads(transcript.readline())
+        if record["type"] == "session_meta" and record["payload"]["source"] == "cli":
+            session_id = str(UUID(record["payload"]["id"]))
+            if path.stem.endswith("-" + session_id):
+                print(session_id)
+                break
+    except (OSError, ValueError, KeyError, TypeError):
+        continue
+PYSESSION
+}
+
 start_codex() {
   _dailylogin_enabled "${startcodex:-0}" || return 0
   update_codex || print -u2 -- "Codex update failed; keeping the available installation and retrying next login."
@@ -1585,14 +1613,20 @@ start_codex() {
   fi
   codex_full_access || return 1
   # Explicit flags also keep project-level defaults from reducing this launch's access.
+  local session_id
+  session_id=$(_last_terminal_codex_session) || session_id=''
   local launch='cd -- "$1" || exit 1
-"$2" --ask-for-approval never --sandbox danger-full-access resume --last --all
+args=()
+if [ -n "$3" ]; then
+  args=(resume "$3")
+fi
+"$2" --ask-for-approval never --sandbox danger-full-access "${args[@]}"
 result=$?
 if [ "$result" -ne 0 ]; then
   printf "Codex exited with status %s. Run start_codex to recover this pane.\n" "$result"
 fi
 exit "$result"'
-  _daily_terminal open --cwd "$start_dir" codex -- bash -c "$launch" codex-window "$start_dir" "$codex_bin" || return 1
+  _daily_terminal open --cwd "$start_dir" codex -- bash -c "$launch" codex-window "$start_dir" "$codex_bin" "$session_id" || return 1
   print -- 'Codex is in tmux. Use workterm to return; sign in there if prompted.'
 }
 
