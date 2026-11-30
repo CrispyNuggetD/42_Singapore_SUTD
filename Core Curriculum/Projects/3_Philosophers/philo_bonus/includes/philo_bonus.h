@@ -6,7 +6,7 @@
 /*   By: hnah <hnah@student.42singapore.sg>         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/09 21:10:43 by hnah              #+#    #+#             */
-/*   Updated: 2026/11/27 23:25:01 by hnah             ###   ########.fr       */
+/*   Updated: 2026/11/30 14:48:06 by hnah             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -95,8 +95,11 @@ typedef struct s_sim_bonus	t_sim_bonus;
 /*
 ** The fields below describe one philosopher in its child process:
 ** id: philosopher number, from 1 to N.
-** meal_state_lock: semaphore protecting reads and writes of the next two fields
-** between the philosopher routine and its death-monitor thread.
+** death_monitor_thread: watches this philosopher's starvation deadline.
+** stop_listener_thread: waits for the parent's stop request.
+** meal_state_lock: protects last_meal and meals_eaten.
+** stop_request: the semaphore the parent posts to ask this child to stop.
+** stop_lock: protects this child's stop_flag.
 ** last_meal: LAST meal START time, in milliseconds.
 ** meals_eaten: number of completed meals.
 ** sim: pointer to this child's copy of the simulation structure.
@@ -105,14 +108,14 @@ typedef struct s_sim_bonus	t_sim_bonus;
 typedef struct s_philo_bonus
 {
 	int				id;
-	pthread_t		monitor_thread;
+	pthread_t		death_monitor_thread;
 	pthread_t		stop_listener_thread;
 	sem_t			*meal_state_lock;
 	sem_t			*stop_request;
 	sem_t			*stop_lock;
 	long			last_meal;
 	int				meals_eaten;
-	int				stop;
+	int				stop_flag;
 	t_sim_bonus		*sim;
 }	t_philo_bonus;
 

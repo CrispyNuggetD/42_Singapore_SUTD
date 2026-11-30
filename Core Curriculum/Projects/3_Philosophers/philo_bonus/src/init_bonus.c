@@ -14,7 +14,7 @@
 
 static t_status	init_philo_monitor_bonus(t_philo_bonus *philo)
 {
-	if (pthread_create(&philo->monitor_thread, NULL,
+	if (pthread_create(&philo->death_monitor_thread, NULL,
 			monitor_philo_bonus, philo) != 0)
 		return (ERR_THREAD_CREATE);
 	if (pthread_create(&philo->stop_listener_thread, NULL,

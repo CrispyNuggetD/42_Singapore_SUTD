@@ -31,7 +31,7 @@ static int	finish_philo_bonus(t_philo_bonus *philo, t_status status)
 {
 	if (status != STATUS_STOPPED && status != STATUS_DONE)
 		exit(CHILD_ERROR);
-	if (pthread_join(philo->monitor_thread, NULL) != 0)
+	if (pthread_join(philo->death_monitor_thread, NULL) != 0)
 		exit(CHILD_ERROR);
 	if (status == STATUS_DONE)
 	{
