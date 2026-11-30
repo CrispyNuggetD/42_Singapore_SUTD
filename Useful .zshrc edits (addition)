@@ -1130,7 +1130,7 @@ _dailylogin_run() {
   else
     (( dailylogin_failed += 1 ))
     dailylogin_failures+=("$label ($1): exit $result; see this task’s error in dailylogin.log.")
-    if [[ "$control" == syncmainrepo && "${dailylogin_git_retried:-0}" == 0 ]]; then
+    if [[ "$control" == syncmainrepo && "${dailylogin_git_retried:-0}" == 0 && -z "$dailylogin_git_pid" ]]; then
       dailylogin_git_failed_index=${#dailylogin_failures}
       _dailylogin_git_start
     fi
@@ -1166,7 +1166,7 @@ _dailylogin_git_start() {
   command python3 "$helper" --repo "$MAIN_REPO_ROOT" --state "$dailylogin_git_state" \
     > "$dailylogin_git_state/worker.log" 2>&1 &
   dailylogin_git_pid=$!
-  print -- "Main Git sync failed; background Codex diagnosis started. Status: $dailylogin_git_state"
+  print -- "Main repository Git operation failed; background Git diagnosis started. Status: $dailylogin_git_state"
 }
 
 _dailylogin_git_finish() {
@@ -1193,8 +1193,11 @@ PYREPAIR
       dailylogin_failures[$dailylogin_git_failed_index]=()
       (( dailylogin_failed -= 1 ))
     fi
-    # Retry the full sync, not just its pull: existing commit/push prompts remain.
-    _dailylogin_run 'Main repository Git sync retry after repair' syncmainrepo syncproj || true
+    if (( dailylogin_git_shared_pull )); then
+      # The repair worker already verified a fast-forward pull.
+      _dailylogin_run 'Install shared shell helpers after repair' - synczshrc || true
+    fi
+    _dailylogin_run 'Main repository Git sync after repair' syncmainrepo syncproj || true
   else
     dailylogin_failures+=('Background Git repair could not complete; see the reason above and its local status file.')
   fi
@@ -1444,10 +1447,16 @@ _dailylogin_impl() {
   local -i dailylogin_done=0 dailylogin_skipped=0 dailylogin_failed=0
   local -a dailylogin_failures
   local dailylogin_git_pid='' dailylogin_git_state=''
-  local -i dailylogin_git_failed_index=0 dailylogin_git_retried=0
+  local -i dailylogin_git_failed_index=0 dailylogin_git_retried=0 dailylogin_git_shared_pull=0
   if [[ "${_DAILYLOGIN_PULL_FAILED:-0}" == 1 ]]; then
     (( dailylogin_failed += 1 ))
     dailylogin_failures+=('Shared helper pull: failed before startup; installed workflow was used. See the update error above.')
+    local shared_root="${ZSHRC_SHARED_ROOT:-$MAIN_REPO_ROOT}"
+    if [[ "${shared_root:A}" == "${MAIN_REPO_ROOT:A}" ]]; then
+      dailylogin_git_shared_pull=1
+      dailylogin_git_failed_index=${#dailylogin_failures}
+      _dailylogin_git_start
+    fi
   fi
   if ! _dailylogin_enabled "$autoupdatezshrc"; then
     _dailylogin_log SKIP "Pull/update/reload .zshrc (autoupdatezshrc=$autoupdatezshrc)"
@@ -1474,7 +1483,11 @@ _dailylogin_tasks() {
     _dailylogin_run 'Refresh newly added runtime helpers' - synczshrc || return 1
   fi
   _dailylogin_run 'Codex installation/full access/window request' startcodex start_codex || true
-  _dailylogin_run 'Main repository Git sync (pull; commit/push if changed)' syncmainrepo syncproj || true
+  if (( dailylogin_git_shared_pull )) && [[ -n "$dailylogin_git_pid" ]]; then
+    _dailylogin_log WAIT 'Main repository Git sync deferred until the shared pull is repaired'
+  else
+    _dailylogin_run 'Main repository Git sync (pull; commit/push if changed)' syncmainrepo syncproj || true
+  fi
   _dailylogin_run "Pull other repositories under $DOCUMENTS_REPOS_ROOT" pullotherrepos syncdocs || true
   if [[ "$OSTYPE" == darwin* ]]; then
     if (( $+functions[schoolimport] )); then
