@@ -16,7 +16,7 @@
 ** New bonus behavior: kill only positive, unreaped PIDs owned by the parent.
 ** SIGKILL also stops a child blocked in sem_wait; no shared stop flag needed.
 ** Terminating a process does NOT restore semaphore tokens it acquired.
-** The whole simulation must stop; close/unlink semaphore resources afterward.
+** The whole simulation must stop before the parent closes its handles.
 */
 static t_status	kill_children(t_children *children)
 {
@@ -58,21 +58,14 @@ t_status	cleanup_children(t_children *children)
 	return (STATUS_OK);
 }
 
-/*
-** Parent only: a valid handle came from our successful O_CREAT | O_EXCL.
-** NULL or SEM_FAILED owns neither a handle nor a name; skip both operations.
-** Pass a NULL name for a semaphore unlinked when it was opened.
-** Keep the handle and name on close failure. Report a failed unlink separately.
-*/
-static t_status	close_semaphore(sem_t **sem, const char *name)
+/* Skip handles that were never opened during partial startup. */
+static t_status	close_semaphore(sem_t **sem)
 {
 	if (*sem == NULL || *sem == SEM_FAILED)
 		return (STATUS_OK);
 	if (sem_close(*sem) == -1)
 		return (ERR_SEM_CLOSE);
 	*sem = NULL;
-	if (name != NULL && sem_unlink(name) == -1 && errno != ENOENT)
-		return (ERR_SEM_UNLINK);
 	return (STATUS_OK);
 }
 
@@ -88,16 +81,16 @@ t_status	cleanup_bonus(t_sim_bonus *sim, t_status status)
 	cleanup_status = cleanup_children(&sim->children);
 	if (cleanup_status != STATUS_OK)
 		return (cleanup_status);
-	cleanup_status = close_semaphore(&sim->printing_lock, SEM_PRINT_NAME);
+	cleanup_status = close_semaphore(&sim->printing_lock);
 	if (status <= STATUS_STOPPED && cleanup_status != STATUS_OK)
 		status = cleanup_status;
-	cleanup_status = close_semaphore(&sim->stop_confirmations, NULL);
+	cleanup_status = close_semaphore(&sim->stop_confirmations);
 	if (status <= STATUS_STOPPED && cleanup_status != STATUS_OK)
 		status = cleanup_status;
-	cleanup_status = close_semaphore(&sim->take_pair_lock, SEM_PAIR_NAME);
+	cleanup_status = close_semaphore(&sim->take_pair_lock);
 	if (status <= STATUS_STOPPED && cleanup_status != STATUS_OK)
 		status = cleanup_status;
-	cleanup_status = close_semaphore(&sim->forks_sem, SEM_FORKS_NAME);
+	cleanup_status = close_semaphore(&sim->forks_sem);
 	if (status <= STATUS_STOPPED && cleanup_status != STATUS_OK)
 		status = cleanup_status;
 	return (status);

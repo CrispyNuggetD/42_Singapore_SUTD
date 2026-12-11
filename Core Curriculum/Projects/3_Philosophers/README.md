@@ -244,7 +244,7 @@ additional files have specific responsibilities rather than duplicating logic:
 | Bonus file | Responsibility | Why it is separate |
 | --- | --- | --- |
 | `process_bonus.c` | Allocates PID bookkeeping, forks children, decodes exit results, and reaps children. | Bonus needs process management. Its five functions already reach the Norm limit per file. |
-| `semaphore_bonus.c` | Opens shared semaphores, creates and unlinks private meal semaphores, and retries interrupted waits. | Groups the five semaphore utility functions together, freeing initialization to stay in one file. |
+| `semaphore_bonus.c` | Creates semaphores, unlinks their names, and retries interrupted waits. | Groups the five semaphore utility functions together, freeing initialization to stay in one file. |
 | `error_bonus.c` | Maps statuses to messages and reports errors. | Mandatory combines cleanup and errors in `cleanup_error.c`. Bonus has five cleanup functions and three error functions, so combining `cleanup_bonus.c` and `error_bonus.c` would exceed five functions. |
 
 `init_bonus.c` contains both parent and child initialization (three functions).
@@ -416,6 +416,59 @@ A semaphore does not have that same ownership rule.
 The bonus uses a separate process per philosopher, so `fork()` comes back.
 All forks are in a shared pool represented by a semaphore. Mandatory uses
 threads and mutexes; semaphores are not in its allowed function list.
+
+<a id="semaphore-name-and-handle"></a>
+
+#### Is a named semaphore just a file?
+
+I kept seeing a name like `/hnah_philo_forks` and thinking, wait, am I
+opening a file here? The part I actually use is a shared count. If the
+count starts at 5, five successful waits can take one token each. The
+next wait has to sleep until somebody posts another token. My forks
+semaphore counts available forks, and my stop confirmations semaphore
+starts at 0 so each post can count one child's reply.
+
+On Linux, the name usually shows up under `/dev/shm`, and glibc keeps
+the count in shared memory. If a token is available, it can update the
+count atomically without asking the kernel to put the thread to sleep.
+When a thread has to block, glibc uses a kernel mechanism called a
+futex to sleep and wake. On macOS, the named semaphore is backed by a
+kernel semaphore object. Same C calls either way. See the
+[Linux semaphore overview](https://man7.org/linux/man-pages/man7/sem_overview.7.html),
+[glibc wait implementation](https://github.com/bminor/glibc/blob/master/nptl/sem_waitcommon.c),
+and [macOS kernel implementation](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/posix_sem.c).
+
+#### What exactly am I closing?
+
+I was reading `sem_unlink()` as "close the semaphore". Once I followed
+the `sem_t *` through `fork()`, it clicked. The name is how I find
+the semaphore. The handle is how I use it after opening.
+
+| Call | What I use it for |
+| --- | --- |
+| `sem_open(name, ...)` | Find or create the semaphore and get a `sem_t *` handle. |
+| `sem_wait(handle)` / `sem_post(handle)` | Take or add a token using the open handle. |
+| `sem_unlink(name)` | Remove the lookup name. Existing handles still work. |
+| `sem_close(handle)` | Give up this process's open reference once its threads are done with it. |
+
+I can close the last handle and still reopen the semaphore later if I
+left its name registered. If I unlink first, the semaphore lives until
+the last open reference is gone. So when I saw the `sem_close()` right
+after `sem_unlink()` in my helper, that was the error path. On success,
+the helper returns with the handle still open. See
+[`unlink_open_semaphore()`](philo_bonus/src/semaphore_bonus.c) and the
+[manual for `sem_unlink()`](https://man7.org/linux/man-pages/man3/sem_unlink.3.html).
+
+In my bonus, the parent opens the shared semaphores before `fork()`.
+The children inherit handles to the same semaphore objects, so I can
+even unlink a name **before** forking. I now do that for the fork pool,
+the pair gate, the printing semaphore, and `stop_confirmations`. Each
+child uses the same helper for its own meal-state lock before starting
+its threads. At cleanup, each process only has its handles left to close.
+
+One last thing I kept mixing up. When a philosopher finishes eating,
+`sem_post()` puts a fork token back. `sem_close()` is for when the
+process is done with the handle altogether.
 
 [Back to appendix index](#learning-points)
 

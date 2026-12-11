@@ -47,16 +47,16 @@ t_status	init_bonus(t_sim_bonus *sim)
 	status = init_children(&sim->children, sim->config.count);
 	if (status != STATUS_OK)
 		return (status);
-	status = open_semaphore(&sim->forks_sem, SEM_FORKS_NAME,
+	status = open_unique_semaphore(&sim->forks_sem, SEM_FORKS_NAME,
 			sim->config.count);
 	if (status != STATUS_OK)
 		return (status);
-	status = open_semaphore(&sim->take_pair_lock, SEM_PAIR_NAME, 1);
+	status = open_unique_semaphore(&sim->take_pair_lock, SEM_PAIR_NAME, 1);
 	if (status != STATUS_OK)
 		return (status);
 	status = open_unique_semaphore(&sim->stop_confirmations,
 			SEM_STOP_CONFIRMATIONS_NAME, 0);
 	if (status != STATUS_OK)
 		return (status);
-	return (open_semaphore(&sim->printing_lock, SEM_PRINT_NAME, 1));
+	return (open_unique_semaphore(&sim->printing_lock, SEM_PRINT_NAME, 1));
 }

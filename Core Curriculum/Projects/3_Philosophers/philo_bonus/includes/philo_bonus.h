@@ -151,7 +151,6 @@ t_status	print_return_error(t_status status);
 long		now_ms(void);
 t_status	philo_wait_bonus(long duration_ms);
 int			initial_wait_slots_bonus(t_philo_bonus *philo);
-t_status	open_semaphore(sem_t **sem, const char *name, unsigned int value);
 t_status	open_unique_semaphore(sem_t **sem, const char *prefix,
 				unsigned int value);
 t_status	init_bonus(t_sim_bonus *sim);

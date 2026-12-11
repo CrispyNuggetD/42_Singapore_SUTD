@@ -13,7 +13,7 @@
 #include "philo_bonus.h"
 
 /* Store the opened handle in the caller's semaphore pointer. */
-t_status	open_semaphore(sem_t **sem, const char *name,
+static t_status	open_semaphore(sem_t **sem, const char *name,
 		unsigned int value)
 {
 	*sem = sem_open(name, O_CREAT | O_EXCL, 0600, value);
