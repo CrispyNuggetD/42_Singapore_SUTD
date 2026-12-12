@@ -245,7 +245,7 @@ additional files have specific responsibilities rather than duplicating logic:
 | --- | --- | --- |
 | `process_bonus.c` | Allocates PID bookkeeping, forks children, decodes exit results, and reaps children. | Bonus needs process management. Its five functions already reach the Norm limit per file. |
 | `semaphore_bonus.c` | Creates semaphores, unlinks their names, and retries interrupted waits. | Groups the five semaphore utility functions together, freeing initialization to stay in one file. |
-| `error_bonus.c` | Maps statuses to messages and reports errors. | Mandatory combines cleanup and errors in `cleanup_error.c`. Bonus has five cleanup functions and three error functions, so combining `cleanup_bonus.c` and `error_bonus.c` would exceed five functions. |
+| `error_bonus.c` | Maps statuses to messages and reports errors. | Mandatory combines cleanup and errors in `cleanup_error.c`. Bonus has five cleanup functions and three error functions, so combining `cleanup_parent_bonus.c` and `error_bonus.c` would exceed five functions. |
 
 `init_bonus.c` contains both parent and child initialization (three functions).
 Initialization has two scopes: `init_bonus()` runs in the parent before

@@ -6,7 +6,7 @@
 /*   By: hnah <hnah@student.42singapore.sg>         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/24 22:59:37 by hnah              #+#    #+#             */
-/*   Updated: 2026/11/30 14:05:11 by hnah             ###   ########.fr       */
+/*   Updated: 2026/12/12 07:01:38 by hnah             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -73,8 +73,8 @@ static void	check_philo_locked_bonus(t_philo_bonus *philo)
 void	*listen_for_stop(void *argument)
 {
 	t_philo_bonus	*philo;
-	//t_status		status;
 
+	philo = argument;
 	if (wait_semaphore(philo->stop_request) != STATUS_OK)
 		exit(CHILD_ERROR);
 	if (wait_semaphore(philo->stop_lock) != STATUS_OK)

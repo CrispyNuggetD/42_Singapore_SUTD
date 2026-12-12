@@ -6,7 +6,7 @@
 /*   By: hnah <hnah@student.42singapore.sg>         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/24 22:59:37 by hnah              #+#    #+#             */
-/*   Updated: 2026/11/02 18:39:15 by hnah             ###   ########.fr       */
+/*   Updated: 2026/12/12 09:20:46 by hnah             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -24,6 +24,26 @@ static t_status	sleep_and_think_bonus(t_philo_bonus *philo)
 	if (status != STATUS_OK)
 		return (status);
 	return (log_philo_state_bonus(philo, LOG_THINKING));
+}
+
+static t_status	cleanup_philo_bonus(t_philo_bonus *philo, t_sim_bonus *sim)
+{
+	t_status	status;
+
+	status = STATUS_OK;
+	if (sem_close(philo->meal_state_lock) == -1)
+		status = ERR_SEM_CLOSE;
+	if (sem_close(sim->forks_sem) == -1)
+		status = ERR_SEM_CLOSE;
+	if (sem_close(sim->take_pair_lock) == -1)
+		status = ERR_SEM_CLOSE;
+	if (sem_close(sim->printing_lock) == -1)
+		status = ERR_SEM_CLOSE;
+	if (sem_close(sim->stop_confirmations) == -1)
+		status = ERR_SEM_CLOSE;
+	free(sim->children.pids);
+	memset(&sim->children, 0, sizeof(sim->children));
+	return (status);
 }
 
 /* Join the monitor before cleaning this child after quota completion. */

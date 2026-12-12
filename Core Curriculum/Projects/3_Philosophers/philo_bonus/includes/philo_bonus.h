@@ -6,7 +6,7 @@
 /*   By: hnah <hnah@student.42singapore.sg>         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/09 21:10:43 by hnah              #+#    #+#             */
-/*   Updated: 2026/11/30 14:48:06 by hnah             ###   ########.fr       */
+/*   Updated: 2026/12/12 09:02:27 by hnah             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,6 +36,8 @@
 # define SEM_PAIR_NAME "/hnah_philo_take_pair"
 # define SEM_PRINT_NAME "/hnah_philo_printing"
 # define SEM_MEAL_NAME "/hnah_philo_meal_state"
+# define SEM_STOP_LOCK_NAME "/hnah_philo_stop_lock"
+# define SEM_STOP_REQUEST_NAME "/hnah_philo_stop_request"
 # define SEM_STOP_CONFIRMATIONS_NAME "/hnah_philo_stop_confirmations"
 
 /* Child exit codes are separate from the parent's function status enum. */
@@ -111,8 +113,8 @@ typedef struct s_philo_bonus
 	int				id;
 	pthread_t		death_monitor_thread;
 	pthread_t		stop_listener_thread;
-	sem_t			*meal_state_lock;
 	sem_t			*stop_request;
+	sem_t			*meal_state_lock;
 	sem_t			*stop_lock;
 	long			last_meal;
 	int				meals_eaten;
@@ -161,7 +163,6 @@ void		*listen_for_stop(void *argument);
 t_status	supervise_children_bonus(t_sim_bonus *sim);
 int			run_philo_bonus(t_sim_bonus *sim, int id);
 t_status	cleanup_bonus(t_sim_bonus *sim, t_status status);
-t_status	cleanup_philo_bonus(t_philo_bonus *philo, t_sim_bonus *sim);
 t_status	init_children(t_children *children, int count);
 t_status	fork_philo_bonus(t_children *children, int index, pid_t *pid);
 t_status	wait_next_child(t_children *children, int *exit_code);
